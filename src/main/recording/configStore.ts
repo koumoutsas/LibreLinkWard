@@ -1,6 +1,5 @@
-import fs from 'fs'
-import path from 'path'
 import type { SafeStorageLike } from '../credentialStore'
+import { EncryptedFile } from '../encryptedFile'
 import type { RecordingTarget } from './blob'
 
 export type RecordingConfig = {
@@ -19,25 +18,22 @@ export type RecordingConfigs = Record<string, RecordingConfig>
  * contain AWS keys. Refuses to write plaintext.
  */
 export class RecordingConfigStore {
-  constructor(
-    private readonly file: string,
-    private readonly safe: SafeStorageLike,
-  ) {}
+  private readonly file: EncryptedFile
 
-  async load(): Promise<RecordingConfigs> {
-    try {
-      if (!fs.existsSync(this.file) || !(await this.safe.isAvailable())) return {}
-      return JSON.parse(await this.safe.decrypt(fs.readFileSync(this.file)))
-    } catch {
-      return {}
-    }
+  constructor(file: string, safe: SafeStorageLike) {
+    this.file = new EncryptedFile(file, safe)
   }
 
-  async save(configs: RecordingConfigs): Promise<void> {
-    if (!(await this.safe.isAvailable())) {
-      throw new Error('Secure storage is not available on this system')
-    }
-    fs.mkdirSync(path.dirname(this.file), { recursive: true })
-    fs.writeFileSync(this.file, await this.safe.encrypt(JSON.stringify(configs)), { mode: 0o600 })
+  /** Empty when nothing is stored; throws when the stored settings cannot be read. */
+  async load(): Promise<RecordingConfigs> {
+    return ((await this.file.read()) ?? {}) as RecordingConfigs
+  }
+
+  save(configs: RecordingConfigs): Promise<void> {
+    return this.file.write(configs)
+  }
+
+  clear(): void {
+    this.file.remove()
   }
 }

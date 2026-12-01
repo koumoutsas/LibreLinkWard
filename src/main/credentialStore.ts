@@ -1,6 +1,5 @@
-import fs from 'fs'
-import path from 'path'
 import { Credentials } from '../shared/linkup'
+import { EncryptedFile } from './encryptedFile'
 
 /** The subset of Electron's safeStorage we use; injectable for tests. */
 export interface SafeStorageLike {
@@ -52,37 +51,30 @@ const valid = (raw: unknown): raw is StoredAccount => {
  * instead of falling back to plaintext.
  */
 export class CredentialStore {
-  constructor(
-    private readonly file: string,
-    private readonly safe: SafeStorageLike,
-  ) {}
+  private readonly file: EncryptedFile
 
-  async saveAll(accounts: StoredAccount[]): Promise<void> {
-    if (!(await this.safe.isAvailable())) {
-      throw new Error('Secure credential storage is not available on this system')
-    }
-    fs.mkdirSync(path.dirname(this.file), { recursive: true })
-    fs.writeFileSync(this.file, await this.safe.encrypt(JSON.stringify(accounts)), {
-      mode: 0o600,
-    })
+  constructor(file: string, safe: SafeStorageLike) {
+    this.file = new EncryptedFile(file, safe)
   }
 
-  /** Empty when nothing is stored. Reads the older single-login format too. */
+  saveAll(accounts: StoredAccount[]): Promise<void> {
+    return this.file.write(accounts)
+  }
+
+  /**
+   * Empty when nothing is stored; throws when the stored logins cannot be read.
+   * Reads the older single-login format too.
+   */
   async loadAll(): Promise<StoredAccount[]> {
-    try {
-      if (!fs.existsSync(this.file) || !(await this.safe.isAvailable())) return []
-      const parsed = JSON.parse(await this.safe.decrypt(fs.readFileSync(this.file)))
-      const list: unknown[] = Array.isArray(parsed) ? parsed : [parsed]
-      return list
-        .filter(valid)
-        .map((a) => ({ ...a, id: a.id || legacyId((a as Credentials).username) }) as StoredAccount)
-    } catch (err) {
-      console.error('Could not read stored credentials:', err)
-      return []
-    }
+    const parsed = await this.file.read()
+    if (parsed === undefined) return []
+    const list: unknown[] = Array.isArray(parsed) ? parsed : [parsed]
+    return list
+      .filter(valid)
+      .map((a) => ({ ...a, id: a.id || legacyId((a as Credentials).username) }) as StoredAccount)
   }
 
   clear(): void {
-    fs.rmSync(this.file, { force: true })
+    this.file.remove()
   }
 }

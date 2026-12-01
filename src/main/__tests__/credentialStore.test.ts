@@ -42,12 +42,29 @@ describe('CredentialStore', () => {
     expect(fs.existsSync(file)).toBe(false)
   })
 
-  it('loadAll returns [] when missing, corrupt, or encryption unavailable', async () => {
+  it('loadAll returns [] when nothing is saved', async () => {
     expect(await new CredentialStore(file, fakeSafe()).loadAll()).toEqual([])
+  })
+
+  it('loadAll throws when a saved file cannot be read', async () => {
     await new CredentialStore(file, fakeSafe()).saveAll([{ ...creds, id: 'x' }])
-    expect(await new CredentialStore(file, fakeSafe(false)).loadAll()).toEqual([])
+    await expect(new CredentialStore(file, fakeSafe(false)).loadAll()).rejects.toThrow(/not available/)
     fs.writeFileSync(file, 'garbage')
-    expect(await new CredentialStore(file, fakeSafe()).loadAll()).toEqual([])
+    await expect(new CredentialStore(file, fakeSafe()).loadAll()).rejects.toThrow()
+  })
+
+  it('does not overwrite a saved file until it has been read', async () => {
+    await new CredentialStore(file, fakeSafe()).saveAll([{ ...creds, id: 'x' }])
+    const before = fs.readFileSync(file)
+    let available = false
+    const store = new CredentialStore(file, { ...fakeSafe(), isAvailable: async () => available })
+    await expect(store.loadAll()).rejects.toThrow()
+    available = true
+    await expect(store.saveAll([])).rejects.toThrow(/not been read/)
+    expect(fs.readFileSync(file)).toEqual(before)
+    await store.loadAll()
+    await store.saveAll([])
+    expect(await store.loadAll()).toEqual([])
   })
 
   it('drops incomplete entries', async () => {

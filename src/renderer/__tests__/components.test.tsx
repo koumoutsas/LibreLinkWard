@@ -241,6 +241,12 @@ describe('Dashboard extras', () => {
   const state = (over: any) => stubElectron(async (ch) => (ch === 'linkup:get-state' ? { status: 'running', ...over } : undefined))
   const show = () => render(<MemoryRouter><DashboardPage /></MemoryRouter>)
 
+  it('says it is waiting for the Keychain instead of reporting no patients', async () => {
+    state({ status: 'signed-out', patients: [], waitingForStorage: true })
+    show()
+    expect(await screen.findByTestId('no-patients')).toHaveTextContent('Waiting for the Keychain')
+  })
+
   it('shows a loading screen first, then the signed-out message', async () => {
     state({ status: 'signed-out', patients: [] })
     show()

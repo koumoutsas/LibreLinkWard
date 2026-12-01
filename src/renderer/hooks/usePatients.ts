@@ -13,6 +13,8 @@ export type LinkUpSnapshot = {
   patients: PatientState[]
   /** Patients being recorded, by store key. */
   recording?: Record<string, RecordingIndicator>
+  /** The saved logins exist but cannot be read yet; main keeps retrying. */
+  waitingForStorage?: boolean
 }
 
 /** Live view of the main-process patient store via `linkup:*` IPC. */

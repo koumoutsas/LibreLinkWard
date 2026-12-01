@@ -9,10 +9,11 @@ import {
 } from '../shared/stores'
 import { AlarmService } from './alarmService'
 import { CredentialStore, toSafeStorage } from './credentialStore'
+import { loadWithRetry } from './loadWithRetry'
 import { readJson, writeJson } from './persistence'
 import { PollingService } from './pollingService'
 import { NightscoutClient } from './nightscout/client'
-import { DEFAULT_DEVICE_NAME, NightscoutConfig, NightscoutConfigStore } from './nightscout/configStore'
+import { DEFAULT_DEVICE_NAME, NightscoutConfig, NightscoutConfigs, NightscoutConfigStore } from './nightscout/configStore'
 import { NightscoutUploader } from './nightscout/uploader'
 import { parseBlob } from './recording/blob'
 import { RecordingConfigs, RecordingConfigStore } from './recording/configStore'
@@ -25,6 +26,9 @@ let alarmService: AlarmService | undefined
 let uploader: NightscoutUploader | undefined
 let recorder: Recorder | undefined
 let unsubscribe: Array<() => void> = []
+/** True while the saved logins exist but cannot be read yet. */
+let waitingForStorage = false
+let stopLoading: Array<() => void> = []
 
 const broadcast = (channel: string, payload: unknown) =>
   BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload))
@@ -34,6 +38,7 @@ const snapshot = () => ({
   accounts: service?.getAccounts() ?? [],
   patients: Object.values(patientStore.getState().patients),
   recording: recorder?.summary() ?? {},
+  waitingForStorage,
 })
 
 export const registerPollingHandler = async () => {
@@ -61,15 +66,15 @@ export const registerPollingHandler = async () => {
   })
 
   const nsStore = new NightscoutConfigStore(path.join(dir, 'nightscout.bin'), toSafeStorage(safeStorage))
-  let nsConfigs = await nsStore.load()
+  let nsConfigs: NightscoutConfigs = {}
   uploader = new NightscoutUploader({
     patients: patientStore,
     onStatus: () => broadcast('nightscout:changed', null),
   })
-  uploader.setConfigs(nsConfigs)
 
   const recStore = new RecordingConfigStore(path.join(dir, 'recording.bin'), toSafeStorage(safeStorage))
-  let recConfigs: RecordingConfigs = await recStore.load()
+  // Stays empty, and unapplied, until loaded: applying an empty set would discard the unsent queue.
+  let recConfigs: RecordingConfigs = {}
   recorder = new Recorder({
     patients: patientStore,
     sidOf: (key) => service!.sidFor(key),
@@ -80,7 +85,6 @@ export const registerPollingHandler = async () => {
       broadcast('linkup:state', snapshot())
     },
   })
-  recorder.setConfigs(recConfigs)
   const saveRecording = async (next: RecordingConfigs) => {
     await recStore.save(next)
     recConfigs = next
@@ -115,7 +119,9 @@ export const registerPollingHandler = async () => {
   )
   ipcMain.handle('linkup:remove-account', async (_e, accountId: string) => {
     await service!.removeAccount(accountId)
-    await dropRecording((k) => k.startsWith(`${accountId}~`))
+    // Only touch the recording file when there is something to forget; it may not be readable yet.
+    const match = (k: string) => k.startsWith(`${accountId}~`)
+    if (Object.keys(recConfigs).some(match)) await dropRecording(match)
   })
   ipcMain.handle('linkup:get-state', () => snapshot())
   ipcMain.handle('alarms:get', (_e, patientId: string) => {
@@ -161,8 +167,9 @@ export const registerPollingHandler = async () => {
       }
       // An empty secret in the patch means "unchanged".
       if (!patch.apiSecret) next.apiSecret = prev?.apiSecret ?? ''
-      nsConfigs = { ...nsConfigs, [patientId]: next }
-      await nsStore.save(nsConfigs)
+      const all = { ...nsConfigs, [patientId]: next }
+      await nsStore.save(all)
+      nsConfigs = all
       uploader!.setConfigs(nsConfigs)
     },
   )
@@ -225,16 +232,57 @@ export const registerPollingHandler = async () => {
   ipcMain.handle('recording:clear', (_e, key: string) => dropRecording((k) => k === key))
   ipcMain.on('logout', () => {
     service!.signOut()
-    dropRecording(() => true).catch((e) => console.error("Could not clear recording settings:", e))
+    // Deleting works even when the file cannot be read.
+    recStore.clear()
+    recConfigs = {}
+    recorder!.setConfigs(recConfigs)
+    waitingForStorage = false
+    broadcast('recording:changed', null)
+    broadcast('linkup:state', snapshot())
   })
 
   alarmService.start()
   uploader.start()
   recorder.start()
-  await service.startIfConfigured()
+  // Not awaited: secure storage may not be ready right after login, and the window must still open.
+  stopLoading = [
+    loadWithRetry(
+      async () => {
+        await service!.startIfConfigured()
+        waitingForStorage = false
+        broadcast('linkup:state', snapshot())
+      },
+      {
+        what: 'the saved logins',
+        onFailure: () => {
+          waitingForStorage = true
+          broadcast('linkup:state', snapshot())
+        },
+      },
+    ),
+    loadWithRetry(
+      async () => {
+        nsConfigs = await nsStore.load()
+        uploader!.setConfigs(nsConfigs)
+        broadcast('nightscout:changed', null)
+      },
+      { what: 'the Nightscout settings' },
+    ),
+    loadWithRetry(
+      async () => {
+        recConfigs = await recStore.load()
+        recorder!.setConfigs(recConfigs)
+        broadcast('recording:changed', null)
+        broadcast('linkup:state', snapshot())
+      },
+      { what: 'the recording settings' },
+    ),
+  ]
 }
 
 export const destroyPollingHandler = () => {
+  stopLoading.forEach((stop) => stop())
+  stopLoading = []
   alarmService?.stop()
   uploader?.stop()
   recorder?.stop()

@@ -1,6 +1,5 @@
-import fs from 'fs'
-import path from 'path'
 import type { SafeStorageLike } from '../credentialStore'
+import { EncryptedFile } from '../encryptedFile'
 
 export type NightscoutConfig = {
   enabled: boolean
@@ -18,27 +17,18 @@ export type NightscoutConfigs = Record<string, NightscoutConfig>
  * contain API secrets. Refuses to write plaintext.
  */
 export class NightscoutConfigStore {
-  constructor(
-    private readonly file: string,
-    private readonly safe: SafeStorageLike,
-  ) {}
+  private readonly file: EncryptedFile
 
-  async load(): Promise<NightscoutConfigs> {
-    try {
-      if (!fs.existsSync(this.file) || !(await this.safe.isAvailable())) return {}
-      return JSON.parse(await this.safe.decrypt(fs.readFileSync(this.file)))
-    } catch {
-      return {}
-    }
+  constructor(file: string, safe: SafeStorageLike) {
+    this.file = new EncryptedFile(file, safe)
   }
 
-  async save(configs: NightscoutConfigs): Promise<void> {
-    if (!(await this.safe.isAvailable())) {
-      throw new Error('Secure storage is not available on this system')
-    }
-    fs.mkdirSync(path.dirname(this.file), { recursive: true })
-    fs.writeFileSync(this.file, await this.safe.encrypt(JSON.stringify(configs)), {
-      mode: 0o600,
-    })
+  /** Empty when nothing is stored; throws when the stored settings cannot be read. */
+  async load(): Promise<NightscoutConfigs> {
+    return ((await this.file.read()) ?? {}) as NightscoutConfigs
+  }
+
+  save(configs: NightscoutConfigs): Promise<void> {
+    return this.file.write(configs)
   }
 }

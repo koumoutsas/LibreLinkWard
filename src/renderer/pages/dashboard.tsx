@@ -11,7 +11,7 @@ import { openNewWindow, setRedirectTo } from '@/lib/utils';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { patients, accounts = [], status, loaded, recording } = usePatients();
+  const { patients, accounts = [], status, loaded, recording, waitingForStorage } = usePatients();
   const [adding, setAdding] = useState(false);
 
   const openSettings = (path: string) => {
@@ -54,7 +54,9 @@ export default function DashboardPage() {
       <AlarmNotifier />
       {patients.length === 0 ? (
         <p className="text-muted-foreground" data-testid="no-patients">
-          {status === 'signed-out' || accounts.length === 0
+          {waitingForStorage
+            ? 'Waiting for the Keychain to open your saved patients…'
+            : status === 'signed-out' || accounts.length === 0
             ? 'No patients yet. Use “Add patient” to connect a LibreLinkUp login or a Nightscout site.'
             : 'No patients are shared with your accounts yet.'}
         </p>
