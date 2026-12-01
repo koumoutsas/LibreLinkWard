@@ -211,7 +211,7 @@ export class StorageStack extends Stack {
     })
     const fn = new nodejs.NodejsFunction(this, 'ImportFunction', {
       entry: path.join(__dirname, '..', 'lambda', 'import.ts'),
-      runtime: lambda.Runtime.NODEJS_24_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       architecture: lambda.Architecture.ARM_64,
       timeout: cdk.Duration.minutes(5),
       memorySize: 1024,
@@ -247,7 +247,7 @@ export class StorageStack extends Stack {
 
     const fn = new nodejs.NodejsFunction(this, 'PairsFunction', {
       entry: path.join(__dirname, '..', 'lambda', 'pairs.ts'),
-      runtime: lambda.Runtime.NODEJS_24_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       architecture: lambda.Architecture.ARM_64,
       timeout: cdk.Duration.seconds(30),
       memorySize: 256,
