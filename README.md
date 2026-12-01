@@ -59,7 +59,7 @@ Keeps every reading of a patient in your own AWS storage for later analysis, for
 Gaps can be **backfilled from exports**, and **insulin pump data** stored alongside the readings. A Glooko CSV export (for example an Omnipod DASH PDM plus LibreView CGM data) is imported with `infra/scripts/import.ts`. Its CGM points fill gaps in the readings table, and boluses, basal, alarms, BG and food go to a `therapy_events` table that joins on the patient id. See [Backfilling from exports](docs/recording-setup.md#backfilling-from-exports).
 
 ## Build
-Requires Node 22.15+. `npm install --legacy-peer-deps`
+Requires Node 26+. `npm install --legacy-peer-deps`
 
 | Command | Purpose |
 |---|---|

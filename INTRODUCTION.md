@@ -2,7 +2,7 @@
 Application to launcher the products the company offers.
 
 ## Building the application.
-Install NodeJS 20 on your machine. And goto the project root and run following commands.
+Install NodeJS 26 on your machine. And goto the project root and run following commands.
 
 ```bash
 npm run install

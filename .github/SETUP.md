@@ -2,7 +2,7 @@
 
 ## Building the application.
 
-Install Node.js 20 on your machine and go to the project root and run following command:
+Install Node.js 26 on your machine and go to the project root and run following command:
 
 ```bash
 npm install --legacy-peer-deps

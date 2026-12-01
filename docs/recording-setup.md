@@ -10,7 +10,7 @@ Usage costs are well under $1 a month for a handful of patients: Firehose delive
 
 ## 1. Deploy the stack
 
-You need Node 22, AWS credentials for the target account, and a [bootstrapped](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html) CDK environment.
+You need Node 26, AWS credentials for the target account, and a [bootstrapped](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html) CDK environment.
 
 ```sh
 cd infra
