@@ -182,6 +182,7 @@
     "identity-obj-proxy": "^3.0.0",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
+    "jest-util": "^30.5.1",
     "mini-css-extract-plugin": "^2.9.2",
     "npm-check-updates": "^17.1.14",
     "postcss-loader": "^8.1.1",
