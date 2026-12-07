@@ -15,9 +15,14 @@ jobs:
   check:
     name: Typecheck, lint, test (${{ matrix.os }})
     # macOS runs on the maintainer's self-hosted Mac for pushes (hosted macOS
-    # capacity is unreliable). Pull requests always use GitHub-hosted runners so
-    # untrusted fork code never runs on that machine.
-    runs-on: ${{ (matrix.os == 'macos-latest' && github.event_name == 'push') && fromJSON('["self-hosted","librelinkward-mac"]') || matrix.os }}
+    # capacity is unreliable) and, since 2026-12-07, for pull requests from a
+    # branch of this repository, Dependabot's included: hosted macOS bills ~10x
+    # Linux, and these PRs spent 157 macOS minutes in the first week of
+    # 2026-12. Pull requests from forks still use GitHub-hosted runners so
+    # untrusted fork code never runs on that machine. A Dependabot PR does
+    # install its new package versions on the Mac before review; non-major
+    # ones reached it after auto-merge before this change anyway.
+    runs-on: ${{ (matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","librelinkward-mac"]') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +37,7 @@ jobs:
           node-version: '26'
           # The self-hosted Mac keeps its npm cache between runs, so saving it to
           # GitHub is wasted work (a ~1 GB upload once stalled the job for 20 min).
-          cache: ${{ !(matrix.os == 'macos-latest' && github.event_name == 'push') && 'npm' || '' }}
+          cache: ${{ !(matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && 'npm' || '' }}
       - name: Install dependencies
         run: npm install --prefer-offline --legacy-peer-deps
       - name: Typecheck
@@ -52,9 +57,14 @@ jobs:
     name: E2E smoke (${{ matrix.os }})
     needs: check
     # macOS runs on the maintainer's self-hosted Mac for pushes (hosted macOS
-    # capacity is unreliable). Pull requests always use GitHub-hosted runners so
-    # untrusted fork code never runs on that machine.
-    runs-on: ${{ (matrix.os == 'macos-latest' && github.event_name == 'push') && fromJSON('["self-hosted","librelinkward-mac"]') || matrix.os }}
+    # capacity is unreliable) and, since 2026-12-07, for pull requests from a
+    # branch of this repository, Dependabot's included: hosted macOS bills ~10x
+    # Linux, and these PRs spent 157 macOS minutes in the first week of
+    # 2026-12. Pull requests from forks still use GitHub-hosted runners so
+    # untrusted fork code never runs on that machine. A Dependabot PR does
+    # install its new package versions on the Mac before review; non-major
+    # ones reached it after auto-merge before this change anyway.
+    runs-on: ${{ (matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","librelinkward-mac"]') || matrix.os }}
     # Linux is best-effort (not a primary target).
     continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     strategy:
@@ -71,7 +81,7 @@ jobs:
           node-version: '26'
           # The self-hosted Mac keeps its npm cache between runs, so saving it to
           # GitHub is wasted work (a ~1 GB upload once stalled the job for 20 min).
-          cache: ${{ !(matrix.os == 'macos-latest' && github.event_name == 'push') && 'npm' || '' }}
+          cache: ${{ !(matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && 'npm' || '' }}
       - name: Install dependencies
         run: npm install --prefer-offline --legacy-peer-deps
       - name: Package unpacked app
@@ -112,6 +122,13 @@ jobs:
     # mode cannot tell which mutants a changed test affects without perTest
     # coverage, which this repo's mixed jest environments do not support.
     # Fails below the `break` threshold in stryker.config.json.
+    #
+    # Runs on pushes only, not on pull requests (2026-12-07): on PRs it spent
+    # 356 hosted minutes in the first week of 2026-12, mostly on Dependabot
+    # PRs. It stays a required check: a job skipped by `if:` reports success,
+    # so auto-merge is not blocked. A PR's mutation score is checked once it
+    # lands on development.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
