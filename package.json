@@ -113,7 +113,7 @@
     ]
   },
   "dependencies": {
-    "@aws-sdk/client-firehose": "^3.1183.0",
+    "@aws-sdk/client-firehose": "^3.1185.0",
     "@hookform/resolvers": "^6.0.2",
     "@radix-ui/react-icons": "^1.3.2",
     "@radix-ui/react-label": "^2.1.17",
@@ -121,7 +121,7 @@
     "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-separator": "^1.2.0",
     "@radix-ui/react-slot": "^1.1.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "electron-debug": "^3.2.0",
