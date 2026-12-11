@@ -89,6 +89,7 @@ Workflow: commit and push after each finished piece of work; update this file.
   - **Possible later:** an import API that sets the sid, lets you pick a time zone and uploads a local file, for example through a pre-signed POST. It would check the sid and zone before the upload.
 
 ## Known issues / notes
+- S3 Tables cost (2026-12-11): AWS Cost Anomaly Detection flagged S3 at about $0.03/day, driven by `Tables-MonitoredObjects` growing daily (267 to 642 objects in 10 days). Fix deployed: Firehose buffer 300 s/5 MB to 900 s/64 MB (rows land in about 15 min), table snapshots kept 24 h instead of 120 h, unreferenced files removed after 1 day instead of 3. Check `Tables-MonitoredObjects` in Cost Explorer around 2026-12-14; it should level off.
 - Nightscout: uploads only what is in the 12 h in-memory history, so an outage longer than that loses readings; API v3 not evaluated; labels hardcoded English; logout keeps Nightscout configs.
 - Old `useGlucoseAlerts` hook is now dead code (superseded by the alarm engine); `alertStore` still holds the bring-to-front/flash/sound toggles. Snooze applies to all kinds incl. urgent low (no bypass). Alarm sound/flash is triggered by the renderer, so a renderer window must exist (hidden-to-tray is fine). Tray number follows a patient only when exactly one is shared. Overlay/compact window mode UI was dropped from the dashboard.
 - Settings labels added in step 4 are hardcoded English (not in i18n files yet).

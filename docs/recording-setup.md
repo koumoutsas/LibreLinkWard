@@ -79,7 +79,7 @@ Gaps where no install was recording can be filled from exports. Pump data, for e
 4. **Import it.** Run the same command without `--check`, with `AWS_REGION` set. Your AWS credentials need `s3:PutObject`, `s3:GetObject` and `s3:ListBucket` on the stack's `ImportsBucketName`; account admins have these.
    - The CLI uploads the zip and waits for the import function to finish.
    - CGM points go to `readings` with origin `import`. Everything else goes to `therapy_events`, as described in [storage-schema.md](storage-schema.md).
-   - Rows show up in about five minutes.
+   - Rows show up in about fifteen minutes.
 5. **List imports** with `npx ts-node scripts/import.ts list`.
 
 **Re-importing is safe.** Importing the same or an overlapping export again replaces the rows; nothing is duplicated, so exporting overlapping ranges is fine.

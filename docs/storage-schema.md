@@ -42,7 +42,7 @@ There are two tables:
 - **Recording is opt-in, per patient and per install.**
   - **Gaps are expected:** a period with no rows means no install was recording, not that the glucose was unknown.
   - **Turning on:** when recording is turned on, nothing from before that moment is sent.
-- **No ordering.** Rows arrive within about five minutes (Firehose buffering), in no particular order.
+- **No ordering.** Rows arrive within about fifteen minutes (Firehose buffering), in no particular order.
 - **Values in the table are not editable.** To remove a bad import, use `DELETE FROM … WHERE install = 'import:<id>'`, then import the corrected export.
 
 ## Evolution

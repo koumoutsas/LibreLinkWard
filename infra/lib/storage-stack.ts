@@ -39,6 +39,8 @@ export class StorageStack extends Stack {
 
     const bucket = new s3tables.CfnTableBucket(this, 'TableBucket', {
       tableBucketName: 'librelinkward',
+      // Delete orphaned files after 1 day (default 3) so they stop counting as monitored objects.
+      unreferencedFileRemoval: { status: 'Enabled', unreferencedDays: 1, noncurrentDays: 1 },
     })
     bucket.applyRemovalPolicy(RemovalPolicy.RETAIN)
 
@@ -315,6 +317,8 @@ function icebergTable(scope: Construct, id: string, bucket: s3tables.CfnTableBuc
       // Firehose delivers to format-version 2 tables only.
       tableProperties: { 'format-version': '2' },
     },
+    // Keep 1 day of snapshots (default 5): nothing time-travels, and every retained snapshot keeps its files alive.
+    snapshotManagement: { status: 'enabled', maxSnapshotAgeHours: 24, minSnapshotsToKeep: 1 },
   })
 }
 
@@ -350,7 +354,7 @@ function deliveryStream(scope: Construct, id: string, p: DeliveryProps) {
           ],
         }],
       },
-      bufferingHints: { intervalInSeconds: 300, sizeInMBs: 5 },
+      bufferingHints: { intervalInSeconds: 900, sizeInMBs: 64 },
       retryOptions: { durationInSeconds: 3600 },
       s3BackupMode: 'FailedDataOnly',
       s3Configuration: {
